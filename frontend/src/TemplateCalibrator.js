@@ -1,5 +1,5 @@
+// frontend/src/TemplateCalibrator.js
 import React, { useState, useRef, useEffect } from 'react';
-import axios from 'axios';
 
 const API_BASE_URL = 'http://127.0.0.1:8000';
 
@@ -17,9 +17,15 @@ function TemplateCalibrator() {
 
   // Load existing ROIs from backend on mount
   useEffect(() => {
-    axios.get(`${API_BASE_URL}/api/config/rois/`)
-      .then(res => setRois(res.data.rois))
-      .catch(err => console.error("Failed to load ROIs", err));
+    fetch(`${API_BASE_URL}/api/config/rois/`)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Failed to load ROIs (HTTP ${res.status})`);
+        }
+        return res.json();
+      })
+      .then((data) => setRois(data.rois))
+      .catch((err) => console.error("Failed to load ROIs", err));
   }, []);
 
   const handleImageUpload = (e) => {
@@ -72,7 +78,18 @@ function TemplateCalibrator() {
 
   const saveConfiguration = async () => {
     try {
-      await axios.post(`${API_BASE_URL}/api/config/rois/`, { rois });
+      const response = await fetch(`${API_BASE_URL}/api/config/rois/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ rois }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to save ROIs (HTTP ${response.status})`);
+      }
+
       alert("✅ ROIs Saved Successfully to Backend!");
     } catch (err) {
       alert("❌ Failed to save ROIs.");

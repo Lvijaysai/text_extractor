@@ -1,6 +1,5 @@
 // frontend/src/PanFormScanner.js
 import React, { useState } from 'react';
-import axios from 'axios';
 import { downloadPDF } from './ExportPDF';
 
 const API_BASE_URL = 'http://127.0.0.1:8000';
@@ -126,17 +125,27 @@ function PanFormScanner() {
     formData.append('fields', JSON.stringify(selectedFields));
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/scan/`, formData);
-      const extractedProfile = response.data.data || response.data.profile || null;
-      const nextJson = buildEditorPayload(extractedProfile, response.data.status || 'success');
+      const response = await fetch(`${API_BASE_URL}/api/scan/`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      const responseData = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(responseData.error || `Scan failed (HTTP ${response.status}).`);
+      }
+
+      const extractedProfile = responseData.data || responseData.profile || null;
+      const nextJson = buildEditorPayload(extractedProfile, responseData.status || 'success');
 
       setProfile(extractedProfile);
       setJsonDraft(nextJson);
       setLastSyncedJson(nextJson);
       setJsonError('');
-      setDetectionImage(response.data.image_url ? API_BASE_URL + response.data.image_url : null);
+      setDetectionImage(responseData.image_url ? API_BASE_URL + responseData.image_url : null);
     } catch (error) {
-      setRequestError(error.response?.data?.error || 'Scan failed. Check the backend connection.');
+      setRequestError(error.message || 'Scan failed. Check the backend connection.');
     } finally {
       setLoading(false);
     }
